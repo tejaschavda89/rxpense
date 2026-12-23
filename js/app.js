@@ -1,0 +1,205 @@
+/* ═══════════════════════════════════
+   js/app.js — Navigation & App Init
+   ═══════════════════════════════════ */
+
+/* ── PERIOD MODES ── */
+const PERIOD_MODE = {
+  dashboard:    'month',
+  day:          'day',
+  month:        'month',
+  year:         'year',
+  expenses:     'all',
+  add:          'none',
+  settings:     'none',
+  'income-add':  'none',
+  'income-list': 'all',
+  savings:       'year',
+};
+
+const PAGE_TITLES = {
+  dashboard:    'Dashboard',
+  day:          'Day View',
+  month:        'Month View',
+  year:         'Year View',
+  expenses:     'All Expenses',
+  add:          'Add Expense',
+  settings:     'Settings',
+  'income-add':  'Add Income',
+  'income-list': 'All Income',
+  savings:       'Savings',
+};
+
+/* ══ NAVIGATION ══ */
+const Nav = {
+  go(viewName, btn) {
+    // Hide all views
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('act'));
+    document.getElementById('view-' + viewName).classList.add('act');
+
+    // Update nav buttons
+    document.querySelectorAll('.nb').forEach(b => b.classList.remove('act'));
+    if (btn) btn.classList.add('act');
+
+    AppState.activeView = viewName;
+    document.getElementById('page-title').textContent = PAGE_TITLES[viewName];
+
+    // Period nav visibility
+    const mode = PERIOD_MODE[viewName];
+    document.getElementById('period-nav').style.display = mode === 'none' ? 'none' : 'flex';
+    this._updatePeriodLabel();
+
+    // Render the view
+    Views.render(viewName);
+
+    // Add view setup
+    if (viewName === 'add') {
+      populateCatSelect('f-cat');
+      const fd = document.getElementById('f-date');
+      if (!fd.value) fd.value = today();
+    }
+    if (viewName === 'income-add') {
+      const fd = document.getElementById('fi-date');
+      if (!fd.value) fd.value = today();
+    }
+  },
+
+  shiftPeriod(delta) {
+    const mode = PERIOD_MODE[AppState.activeView];
+    const p    = AppState.currentPeriod;
+    const [yr, mo, dy] = p.split('-').map(Number);
+
+    if (mode === 'day') {
+      const d = new Date(yr, mo - 1, dy + delta);
+      AppState.currentPeriod = toLocalISODate(d);
+    } else if (mode === 'month') {
+      const d = new Date(yr, mo - 1 + delta, 1);
+      AppState.currentPeriod = toLocalISODate(d).slice(0, 7) + '-01';
+    } else if (mode === 'year') {
+      AppState.currentPeriod = (yr + delta) + '-01-01';
+    }
+
+    this._updatePeriodLabel();
+    Views.render(AppState.activeView);
+  },
+
+  _updatePeriodLabel() {
+    const mode = PERIOD_MODE[AppState.activeView];
+    const p    = AppState.currentPeriod;
+    let lbl    = '';
+
+    if (mode === 'day') {
+      const d = new Date(p + 'T00:00:00');
+      lbl = d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+    } else if (mode === 'month') {
+      const [y, m] = p.split('-');
+      lbl = new Date(+y, +m - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+    } else if (mode === 'year') {
+      lbl = p.slice(0, 4);
+    }
+
+    document.getElementById('period-lbl').textContent = lbl;
+  },
+};
+
+/* ══ VIEWS DISPATCHER ══ */
+const Views = {
+  render(name) {
+    if (name === 'dashboard')   DashboardView.render();
+    if (name === 'day')         DayView.render();
+    if (name === 'month')       MonthView.render();
+    if (name === 'year')        YearView.render();
+    if (name === 'expenses')    AllExpensesView.render();
+    if (name === 'settings')    SettingsView.render();
+    if (name === 'income-list') IncomeListView.render();
+    if (name === 'savings')     SavingsView.render();
+  },
+
+  /** Re-render whatever is currently active */
+  refresh() {
+    this.render(AppState.activeView);
+  },
+};
+
+/* ══ MODAL MANAGER ══ */
+const Modal = {
+  open(id) {
+    const ov = document.getElementById(id);
+    if (ov) ov.classList.add('open');
+  },
+
+  close(id) {
+    const ov = document.getElementById(id);
+    if (ov) ov.classList.remove('open');
+  },
+
+  /** Close when clicking the dark overlay backdrop (not the modal box itself) */
+  handleOverlayClick(event, id) {
+    // Only close if the click target IS the overlay div, not a child element
+    if (event.target === event.currentTarget) {
+      this.close(id);
+    }
+  },
+};
+
+/* ══ UI HELPERS ══ */
+const UI = {
+  updateSidebarStats() {
+    const total  = AppState.expenses.length;
+    const months = [...new Set(AppState.expenses.map(e => e.ym))].length;
+    document.getElementById('sb-stats').textContent = `${total} expenses · ${months} months`;
+  },
+};
+
+/* ══ BOOT OVERLAY ══ */
+const Boot = {
+  showLoading() {
+    const ov = document.getElementById('boot-ov');
+    ov.classList.remove('hide');
+    document.getElementById('boot-spinner').style.display = '';
+    document.getElementById('boot-icon').style.display    = 'none';
+    document.getElementById('boot-retry').style.display   = 'none';
+    document.getElementById('boot-title').textContent = 'Connecting to local server…';
+    document.getElementById('boot-msg').textContent   = 'Loading your expense data from the local database.';
+  },
+  showError(message) {
+    const ov = document.getElementById('boot-ov');
+    ov.classList.remove('hide');
+    document.getElementById('boot-spinner').style.display = 'none';
+    document.getElementById('boot-icon').style.display    = '';
+    document.getElementById('boot-retry').style.display   = '';
+    document.getElementById('boot-title').textContent = 'Could not load your data';
+    document.getElementById('boot-msg').textContent   = message;
+  },
+  hide() {
+    document.getElementById('boot-ov').classList.add('hide');
+  },
+};
+
+/* ══ INIT ══ */
+async function init() {
+  Boot.showLoading();
+  document.getElementById('sb-stats').textContent = 'Loading…';
+
+  try {
+    await DB.init();
+    await loadState();
+  } catch (err) {
+    Boot.showError(err.message || 'Unable to reach the local server. Make sure it is running (`npm start`) and reload.');
+    document.getElementById('sb-stats').textContent = 'Offline';
+    return;
+  }
+
+  // Set default current period to today
+  AppState.currentPeriod = today();
+  AppState.selectedDay   = today();
+
+  // Populate selects
+  populateCatSelect('f-cat');
+
+  // Start on dashboard
+  Nav.go('dashboard', document.querySelector('[data-v=dashboard]'));
+  UI.updateSidebarStats();
+  Boot.hide();
+}
+
+init();
