@@ -103,18 +103,50 @@ const SQL = {
 
 /* ── Turso (cloud) store — used when TURSO_URL is set, e.g. on Vercel ── */
 function createTursoStore() {
-  const { createClient } = require('@libsql/client/web');
-  const client = createClient({ url: process.env.TURSO_URL, authToken: process.env.TURSO_TOKEN });
+  // Talks to Turso's HTTP API with built-in fetch, so nothing has to be npm-installed on Vercel.
+  const endpoint = process.env.TURSO_URL.trim().replace(/^libsql:\/\//, 'https://').replace(/\/$/, '') + '/v2/pipeline';
+  const token = process.env.TURSO_TOKEN.trim();
+
+  const encode = (v) => {
+    if (v === null || v === undefined) return { type: 'null' };
+    if (typeof v === 'number') return Number.isInteger(v) ? { type: 'integer', value: String(v) } : { type: 'float', value: v };
+    return { type: 'text', value: String(v) };
+  };
+  const decode = (c) => (c.type === 'integer' ? Number(c.value) : c.type === 'null' ? null : c.value);
+
+  async function pipeline(request) {
+    const r = await fetch(endpoint, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ requests: [request, { type: 'close' }] }),
+    });
+    if (!r.ok) throw new Error(`Turso HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
+    const result = (await r.json()).results[0];
+    if (result.type === 'error') throw new Error(`Turso: ${result.error.message}`);
+    return result.response;
+  }
+
   // Lazy so a bad URL/token surfaces as a request error instead of crashing the function at load.
   let ready = null;
 
-  async function run(sql, args = []) {
-    if (!ready) ready = client.executeMultiple(SCHEMA).catch((err) => { ready = null; throw err; });
-    await ready;
-    return client.execute({ sql, args });
+  // Turns "@name" placeholders into numbered "?N" so positional args work (names may repeat).
+  function bind(sql, params) {
+    const order = [];
+    const text = sql.replace(/@(\w+)/g, (_, name) => {
+      if (!order.includes(name)) order.push(name);
+      return '?' + (order.indexOf(name) + 1);
+    });
+    return { sql: text, args: order.map((n) => params[n]) };
   }
-  // libsql named params need the "@" prefix on keys
-  const named = (obj) => Object.fromEntries(Object.entries(obj).map(([k, v]) => ['@' + k, v]));
+
+  async function run(sql, args = []) {
+    if (!ready) ready = pipeline({ type: 'sequence', sql: SCHEMA }).catch((err) => { ready = null; throw err; });
+    await ready;
+    const stmt = Array.isArray(args) ? { sql, args } : bind(sql, args);
+    const res = await pipeline({ type: 'execute', stmt: { sql: stmt.sql, args: stmt.args.map(encode) } });
+    const cols = res.result.cols.map((c) => c.name);
+    return { rows: res.result.rows.map((row) => Object.fromEntries(row.map((c, i) => [cols[i], decode(c)]))) };
+  }
 
   return {
     async listExpenses() { return (await run(SQL.allExpenses)).rows.map(rowToExpense); },
@@ -123,7 +155,7 @@ function createTursoStore() {
       return row ? rowToExpense(row) : null;
     },
     async putExpense(exp) {
-      await run(SQL.upsertExpense, named(expenseParams(exp)));
+      await run(SQL.upsertExpense, expenseParams(exp));
       return this.getExpense(exp.id);
     },
     async deleteExpense(id) { await run(SQL.deleteExpense, [id]); },
@@ -135,7 +167,7 @@ function createTursoStore() {
       return row ? rowToIncome(row) : null;
     },
     async putIncome(inc) {
-      await run(SQL.upsertIncome, named(incomeParams(inc)));
+      await run(SQL.upsertIncome, incomeParams(inc));
       return this.getIncome(inc.id);
     },
     async deleteIncome(id) { await run(SQL.deleteIncome, [id]); },
@@ -146,7 +178,7 @@ function createTursoStore() {
       return row ? JSON.parse(row.value) : null;
     },
     async putMeta(key, value) {
-      await run(SQL.upsertMeta, named({ key, value: JSON.stringify(value) }));
+      await run(SQL.upsertMeta, { key, value: JSON.stringify(value) });
       return value;
     },
     async clearMeta() { await run(SQL.clearMeta); },
