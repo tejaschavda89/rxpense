@@ -105,9 +105,11 @@ const SQL = {
 function createTursoStore() {
   const { createClient } = require('@libsql/client/web');
   const client = createClient({ url: process.env.TURSO_URL, authToken: process.env.TURSO_TOKEN });
-  const ready = client.executeMultiple(SCHEMA);
+  // Lazy so a bad URL/token surfaces as a request error instead of crashing the function at load.
+  let ready = null;
 
   async function run(sql, args = []) {
+    if (!ready) ready = client.executeMultiple(SCHEMA).catch((err) => { ready = null; throw err; });
     await ready;
     return client.execute({ sql, args });
   }
