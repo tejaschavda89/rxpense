@@ -97,21 +97,21 @@ async function handleApi(req, res, pathname) {
     /* ── /api/expenses ── */
     if (resource === 'expenses') {
       if (!key) {
-        if (req.method === 'GET')    return sendJSON(res, 200, Store.listExpenses());
-        if (req.method === 'DELETE') { Store.clearExpenses(); return sendJSON(res, 204, null); }
+        if (req.method === 'GET')    return sendJSON(res, 200, await Store.listExpenses());
+        if (req.method === 'DELETE') { await Store.clearExpenses(); return sendJSON(res, 204, null); }
       } else {
         const id = decodeURIComponent(key);
         if (req.method === 'GET') {
-          const exp = Store.getExpense(id);
+          const exp = await Store.getExpense(id);
           return exp ? sendJSON(res, 200, exp) : sendJSON(res, 404, null);
         }
         if (req.method === 'PUT' || req.method === 'POST') {
           const body = await readBody(req);
           if (!body || !body.id) return sendJSON(res, 400, { error: 'Expense payload requires an id' });
-          return sendJSON(res, 200, Store.putExpense(body));
+          return sendJSON(res, 200, await Store.putExpense(body));
         }
         if (req.method === 'DELETE') {
-          Store.deleteExpense(id);
+          await Store.deleteExpense(id);
           return sendJSON(res, 204, null);
         }
       }
@@ -121,21 +121,21 @@ async function handleApi(req, res, pathname) {
     /* ── /api/incomes ── */
     if (resource === 'incomes') {
       if (!key) {
-        if (req.method === 'GET')    return sendJSON(res, 200, Store.listIncomes());
-        if (req.method === 'DELETE') { Store.clearIncomes(); return sendJSON(res, 204, null); }
+        if (req.method === 'GET')    return sendJSON(res, 200, await Store.listIncomes());
+        if (req.method === 'DELETE') { await Store.clearIncomes(); return sendJSON(res, 204, null); }
       } else {
         const id = decodeURIComponent(key);
         if (req.method === 'GET') {
-          const inc = Store.getIncome(id);
+          const inc = await Store.getIncome(id);
           return inc ? sendJSON(res, 200, inc) : sendJSON(res, 404, null);
         }
         if (req.method === 'PUT' || req.method === 'POST') {
           const body = await readBody(req);
           if (!body || !body.id) return sendJSON(res, 400, { error: 'Income payload requires an id' });
-          return sendJSON(res, 200, Store.putIncome(body));
+          return sendJSON(res, 200, await Store.putIncome(body));
         }
         if (req.method === 'DELETE') {
-          Store.deleteIncome(id);
+          await Store.deleteIncome(id);
           return sendJSON(res, 204, null);
         }
       }
@@ -145,21 +145,21 @@ async function handleApi(req, res, pathname) {
     /* ── /api/meta ── */
     if (resource === 'meta') {
       if (!key) {
-        if (req.method === 'DELETE') { Store.clearMeta(); return sendJSON(res, 204, null); }
+        if (req.method === 'DELETE') { await Store.clearMeta(); return sendJSON(res, 204, null); }
       } else {
         const k = decodeURIComponent(key);
         if (req.method === 'GET') {
-          const value = Store.getMeta(k);
+          const value = await Store.getMeta(k);
           return value === null ? sendJSON(res, 404, null) : sendJSON(res, 200, { key: k, value });
         }
         if (req.method === 'PUT' || req.method === 'POST') {
           const body = await readBody(req);
           if (!body || !('value' in body)) return sendJSON(res, 400, { error: 'Meta payload requires a value' });
-          Store.putMeta(k, body.value);
+          await Store.putMeta(k, body.value);
           return sendJSON(res, 200, { key: k, value: body.value });
         }
         if (req.method === 'DELETE') {
-          Store.putMeta(k, null);
+          await Store.putMeta(k, null);
           return sendJSON(res, 204, null);
         }
       }
@@ -183,7 +183,11 @@ const server = http.createServer((req, res) => {
   }
 });
 
-server.listen(PORT, () => {
-  console.log(`₹xpense running at http://localhost:${PORT}`);
-  console.log(`Data stored locally in server/data/rxpense.sqlite`);
-});
+if (require.main === module) {
+  server.listen(PORT, () => {
+    console.log(`₹xpense running at http://localhost:${PORT}`);
+    console.log(process.env.TURSO_URL ? 'Data stored in Turso' : 'Data stored locally in server/data/rxpense.sqlite');
+  });
+}
+
+module.exports = { handleApi };

@@ -1,28 +1,12 @@
 /* ═══════════════════════════════════════════
-   server/db.js — SQLite storage layer (local file DB)
+   server/db.js — SQLite storage layer
 
-   Uses Node's built-in `node:sqlite` (no external
-   dependencies, no native build step). The database
-   file lives at server/data/rxpense.sqlite and
-   persists across restarts.
+   With TURSO_URL set (e.g. on Vercel) data lives in
+   Turso; otherwise in the local file
+   server/data/rxpense.sqlite via `node:sqlite`.
    ═══════════════════════════════════════════ */
 
-const path = require('node:path');
-const fs   = require('node:fs');
-const { DatabaseSync } = require('node:sqlite');
-
-const DATA_DIR = path.join(__dirname, 'data');
-const DB_FILE  = path.join(DATA_DIR, 'rxpense.sqlite');
-
-if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-
-const db = new DatabaseSync(DB_FILE);
-
-// WAL mode lets concurrent reads/writes from the same process coexist
-// without "database is locked" errors under load.
-db.exec('PRAGMA journal_mode = WAL;');
-
-db.exec(`
+const SCHEMA = `
   CREATE TABLE IF NOT EXISTS expenses (
     id        TEXT PRIMARY KEY,
     amount    REAL    NOT NULL,
@@ -55,112 +39,171 @@ db.exec(`
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
   );
-`);
+`;
 
-const stmts = {
-  allExpenses:    db.prepare('SELECT * FROM expenses ORDER BY date DESC, created DESC'),
-  getExpense:     db.prepare('SELECT * FROM expenses WHERE id = ?'),
-  upsertExpense:  db.prepare(`
+function expenseParams(exp) {
+  return {
+    id:       exp.id,
+    amount:   Number(exp.amount),
+    date:     exp.date,
+    ym:       exp.ym,
+    year:     String(exp.year),
+    category: exp.category,
+    note:     exp.note,
+    extra:    exp.extra || '',
+    created:  Number(exp.created) || Date.now(),
+  };
+}
+
+function incomeParams(inc) {
+  return {
+    id:      inc.id,
+    amount:  Number(inc.amount),
+    date:    inc.date,
+    ym:      inc.ym,
+    year:    String(inc.year),
+    source:  inc.source || 'Other',
+    note:    inc.note || '',
+    created: Number(inc.created) || Date.now(),
+  };
+}
+
+const SQL = {
+  allExpenses:   'SELECT * FROM expenses ORDER BY date DESC, created DESC',
+  getExpense:    'SELECT * FROM expenses WHERE id = ?',
+  upsertExpense: `
     INSERT INTO expenses (id, amount, date, ym, year, category, note, extra, created)
     VALUES (@id, @amount, @date, @ym, @year, @category, @note, @extra, @created)
     ON CONFLICT(id) DO UPDATE SET
       amount=@amount, date=@date, ym=@ym, year=@year,
       category=@category, note=@note, extra=@extra, created=@created
-  `),
-  deleteExpense:  db.prepare('DELETE FROM expenses WHERE id = ?'),
-  clearExpenses:  db.prepare('DELETE FROM expenses'),
+  `,
+  deleteExpense: 'DELETE FROM expenses WHERE id = ?',
+  clearExpenses: 'DELETE FROM expenses',
 
-  allIncomes:   db.prepare('SELECT * FROM incomes ORDER BY date DESC, created DESC'),
-  getIncome:    db.prepare('SELECT * FROM incomes WHERE id = ?'),
-  upsertIncome: db.prepare(`
+  allIncomes:   'SELECT * FROM incomes ORDER BY date DESC, created DESC',
+  getIncome:    'SELECT * FROM incomes WHERE id = ?',
+  upsertIncome: `
     INSERT INTO incomes (id, amount, date, ym, year, source, note, created)
     VALUES (@id, @amount, @date, @ym, @year, @source, @note, @created)
     ON CONFLICT(id) DO UPDATE SET
       amount=@amount, date=@date, ym=@ym, year=@year,
       source=@source, note=@note, created=@created
-  `),
-  deleteIncome:  db.prepare('DELETE FROM incomes WHERE id = ?'),
-  clearIncomes:  db.prepare('DELETE FROM incomes'),
+  `,
+  deleteIncome: 'DELETE FROM incomes WHERE id = ?',
+  clearIncomes: 'DELETE FROM incomes',
 
-  getMeta:    db.prepare('SELECT * FROM meta WHERE key = ?'),
-  upsertMeta: db.prepare(`
+  getMeta:    'SELECT * FROM meta WHERE key = ?',
+  upsertMeta: `
     INSERT INTO meta (key, value) VALUES (@key, @value)
     ON CONFLICT(key) DO UPDATE SET value=@value
-  `),
-  clearMeta: db.prepare('DELETE FROM meta'),
+  `,
+  clearMeta: 'DELETE FROM meta',
 };
 
-const Store = {
-  /* ── Expenses ── */
-  listExpenses() {
-    return stmts.allExpenses.all().map(rowToExpense);
-  },
-  getExpense(id) {
-    const row = stmts.getExpense.get(id);
-    return row ? rowToExpense(row) : null;
-  },
-  putExpense(exp) {
-    stmts.upsertExpense.run({
-      id:       exp.id,
-      amount:   Number(exp.amount),
-      date:     exp.date,
-      ym:       exp.ym,
-      year:     String(exp.year),
-      category: exp.category,
-      note:     exp.note,
-      extra:    exp.extra || '',
-      created:  Number(exp.created) || Date.now(),
-    });
-    return this.getExpense(exp.id);
-  },
-  deleteExpense(id) {
-    stmts.deleteExpense.run(id);
-  },
-  clearExpenses() {
-    stmts.clearExpenses.run();
-  },
+/* ── Turso (cloud) store — used when TURSO_URL is set, e.g. on Vercel ── */
+function createTursoStore() {
+  const { createClient } = require('@libsql/client/web');
+  const client = createClient({ url: process.env.TURSO_URL, authToken: process.env.TURSO_TOKEN });
+  const ready = client.executeMultiple(SCHEMA);
 
-  /* ── Incomes ── */
-  listIncomes() {
-    return stmts.allIncomes.all().map(rowToIncome);
-  },
-  getIncome(id) {
-    const row = stmts.getIncome.get(id);
-    return row ? rowToIncome(row) : null;
-  },
-  putIncome(inc) {
-    stmts.upsertIncome.run({
-      id:      inc.id,
-      amount:  Number(inc.amount),
-      date:    inc.date,
-      ym:      inc.ym,
-      year:    String(inc.year),
-      source:  inc.source || 'Other',
-      note:    inc.note || '',
-      created: Number(inc.created) || Date.now(),
-    });
-    return this.getIncome(inc.id);
-  },
-  deleteIncome(id) {
-    stmts.deleteIncome.run(id);
-  },
-  clearIncomes() {
-    stmts.clearIncomes.run();
-  },
+  async function run(sql, args = []) {
+    await ready;
+    return client.execute({ sql, args });
+  }
+  // libsql named params need the "@" prefix on keys
+  const named = (obj) => Object.fromEntries(Object.entries(obj).map(([k, v]) => ['@' + k, v]));
 
-  /* ── Meta (income, categories, settings) ── */
-  getMeta(key) {
-    const row = stmts.getMeta.get(key);
-    return row ? JSON.parse(row.value) : null;
-  },
-  putMeta(key, value) {
-    stmts.upsertMeta.run({ key, value: JSON.stringify(value) });
-    return value;
-  },
-  clearMeta() {
-    stmts.clearMeta.run();
-  },
-};
+  return {
+    async listExpenses() { return (await run(SQL.allExpenses)).rows.map(rowToExpense); },
+    async getExpense(id) {
+      const row = (await run(SQL.getExpense, [id])).rows[0];
+      return row ? rowToExpense(row) : null;
+    },
+    async putExpense(exp) {
+      await run(SQL.upsertExpense, named(expenseParams(exp)));
+      return this.getExpense(exp.id);
+    },
+    async deleteExpense(id) { await run(SQL.deleteExpense, [id]); },
+    async clearExpenses()   { await run(SQL.clearExpenses); },
+
+    async listIncomes() { return (await run(SQL.allIncomes)).rows.map(rowToIncome); },
+    async getIncome(id) {
+      const row = (await run(SQL.getIncome, [id])).rows[0];
+      return row ? rowToIncome(row) : null;
+    },
+    async putIncome(inc) {
+      await run(SQL.upsertIncome, named(incomeParams(inc)));
+      return this.getIncome(inc.id);
+    },
+    async deleteIncome(id) { await run(SQL.deleteIncome, [id]); },
+    async clearIncomes()   { await run(SQL.clearIncomes); },
+
+    async getMeta(key) {
+      const row = (await run(SQL.getMeta, [key])).rows[0];
+      return row ? JSON.parse(row.value) : null;
+    },
+    async putMeta(key, value) {
+      await run(SQL.upsertMeta, named({ key, value: JSON.stringify(value) }));
+      return value;
+    },
+    async clearMeta() { await run(SQL.clearMeta); },
+  };
+}
+
+/* ── Local file store — server/data/rxpense.sqlite ── */
+function createLocalStore() {
+  const path = require('node:path');
+  const fs   = require('node:fs');
+  const { DatabaseSync } = require('node:sqlite');
+
+  const DATA_DIR = path.join(__dirname, 'data');
+  const DB_FILE  = path.join(DATA_DIR, 'rxpense.sqlite');
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+
+  const db = new DatabaseSync(DB_FILE);
+  // WAL mode lets concurrent reads/writes coexist without "database is locked" errors.
+  db.exec('PRAGMA journal_mode = WAL;');
+  db.exec(SCHEMA);
+
+  const stmts = Object.fromEntries(Object.entries(SQL).map(([k, sql]) => [k, db.prepare(sql)]));
+
+  return {
+    listExpenses() { return stmts.allExpenses.all().map(rowToExpense); },
+    getExpense(id) {
+      const row = stmts.getExpense.get(id);
+      return row ? rowToExpense(row) : null;
+    },
+    putExpense(exp) {
+      stmts.upsertExpense.run(expenseParams(exp));
+      return this.getExpense(exp.id);
+    },
+    deleteExpense(id) { stmts.deleteExpense.run(id); },
+    clearExpenses()   { stmts.clearExpenses.run(); },
+
+    listIncomes() { return stmts.allIncomes.all().map(rowToIncome); },
+    getIncome(id) {
+      const row = stmts.getIncome.get(id);
+      return row ? rowToIncome(row) : null;
+    },
+    putIncome(inc) {
+      stmts.upsertIncome.run(incomeParams(inc));
+      return this.getIncome(inc.id);
+    },
+    deleteIncome(id) { stmts.deleteIncome.run(id); },
+    clearIncomes()   { stmts.clearIncomes.run(); },
+
+    getMeta(key) {
+      const row = stmts.getMeta.get(key);
+      return row ? JSON.parse(row.value) : null;
+    },
+    putMeta(key, value) {
+      stmts.upsertMeta.run({ key, value: JSON.stringify(value) });
+      return value;
+    },
+    clearMeta() { stmts.clearMeta.run(); },
+  };
+}
 
 function rowToExpense(row) {
   return {
@@ -189,4 +232,4 @@ function rowToIncome(row) {
   };
 }
 
-module.exports = Store;
+module.exports = process.env.TURSO_URL ? createTursoStore() : createLocalStore();
