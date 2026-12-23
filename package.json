@@ -1,0 +1,12 @@
+{
+  "name": "rxpense",
+  "version": "1.0.0",
+  "description": "₹xpense — local-first personal finance dashboard with a SQLite-backed API",
+  "private": true,
+  "scripts": {
+    "start": "node server/server.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

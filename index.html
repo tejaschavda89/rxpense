@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>₹xpense — Personal Finance Dashboard</title>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" defer></script>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ════════════════════════════════
+       SIDEBAR
+  ════════════════════════════════ -->
+  <aside class="sidebar">
+    <a class="logo" href="#" onclick="Nav.go('dashboard',document.querySelector('[data-v=dashboard]'));return false">
+      <div class="logo-icon">₹</div>
+      <div class="logo-text"><span>₹</span>xpense</div>
+    </a>
+
+    <nav class="nav">
+      <div class="nav-section-label">Overview</div>
+      <button class="nb act" data-v="dashboard" onclick="Nav.go('dashboard',this)">
+        <span class="ico">◈</span><span>Dashboard</span>
+      </button>
+
+      <div class="nav-section-label">Analytics</div>
+      <button class="nb" data-v="savings" onclick="Nav.go('savings',this)">
+        <span class="ico">◑</span><span>Savings</span>
+      </button>
+      <button class="nb" data-v="day" onclick="Nav.go('day',this)">
+        <span class="ico">☀</span><span>Day View</span>
+      </button>
+      <button class="nb" data-v="month" onclick="Nav.go('month',this)">
+        <span class="ico">⊞</span><span>Month View</span>
+      </button>
+      <button class="nb" data-v="year" onclick="Nav.go('year',this)">
+        <span class="ico">◎</span><span>Year View</span>
+      </button>
+
+      <div class="nav-section-label">Manage</div>
+      <button class="nb" data-v="expenses" onclick="Nav.go('expenses',this)">
+        <span class="ico">≡</span><span>All Expenses</span>
+      </button>
+      <button class="nb" data-v="add" onclick="Nav.go('add',this)">
+        <span class="ico">＋</span><span>Add Expense</span>
+      </button>
+      <button class="nb" data-v="income-list" onclick="Nav.go('income-list',this)">
+        <span class="ico">₹</span><span>All Income</span>
+      </button>
+      <button class="nb" data-v="income-add" onclick="Nav.go('income-add',this)">
+        <span class="ico">＋</span><span>Add Income</span>
+      </button>
+      <button class="nb" data-v="settings" onclick="Nav.go('settings',this)">
+        <span class="ico">⚙</span><span>Settings</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-footer" id="sb-stats">Loading…</div>
+  </aside>
+
+  <!-- ════════════════════════════════
+       CONTENT
+  ════════════════════════════════ -->
+  <div class="content">
+
+    <!-- TOP BAR -->
+    <div class="topbar">
+      <div class="tb-left">
+        <div class="page-title" id="page-title">Dashboard</div>
+        <div class="period-nav" id="period-nav">
+          <button class="pn-btn" onclick="Nav.shiftPeriod(-1)">‹</button>
+          <div class="period-lbl" id="period-lbl"></div>
+          <button class="pn-btn" onclick="Nav.shiftPeriod(1)">›</button>
+        </div>
+      </div>
+      <div class="tb-right">
+        <button class="btn btn-pri" onclick="Nav.go('add', document.querySelector('[data-v=add]'))">＋ Add</button>
+      </div>
+    </div>
+
+    <!-- PAGE BODY -->
+    <div class="page-body">
+
+      <!-- ════ DASHBOARD ════ -->
+      <div class="view act" id="view-dashboard">
+        <div class="stats-row">
+          <div class="sc" style="--sc-clr:var(--acc2)">
+            <div class="sc-lbl">Income</div>
+            <div class="sc-val" id="d-income">₹0</div>
+            <div class="sc-sub" id="d-inc-sub">this month</div>
+          </div>
+          <div class="sc" style="--sc-clr:var(--danger)">
+            <div class="sc-lbl">Total Spent</div>
+            <div class="sc-val" id="d-spent">₹0</div>
+            <div class="sc-sub" id="d-spent-pct"></div>
+          </div>
+          <div class="sc" style="--sc-clr:var(--acc)">
+            <div class="sc-lbl">Remaining</div>
+            <div class="sc-val" id="d-rem">₹0</div>
+            <div class="sc-sub" id="d-rem-sub">available</div>
+          </div>
+          <div class="sc" style="--sc-clr:var(--warn)">
+            <div class="sc-lbl">Daily Avg</div>
+            <div class="sc-val" id="d-avg">₹0</div>
+            <div class="sc-sub" id="d-txn">0 transactions</div>
+          </div>
+        </div>
+
+        <div class="card mb18">
+          <div class="card-hd">
+            <div class="card-title">Budget Usage</div>
+            <div style="display:flex;align-items:center;gap:16px;font-size:0.75rem">
+              <span id="d-prog-amt" style="color:var(--txt2)"></span>
+              <span id="d-prog-pct" style="font-family:var(--mono);font-weight:700"></span>
+            </div>
+          </div>
+          <div class="prog-bg"><div class="prog-fill" id="d-prog-fill" style="width:0%"></div></div>
+        </div>
+
+        <div class="g31 mb14">
+          <div class="card">
+            <div class="card-hd"><div class="card-title">Recent Expenses</div></div>
+            <div class="elist" id="d-recent"></div>
+          </div>
+          <div class="card">
+            <div class="card-hd"><div class="card-title">By Category</div></div>
+            <div class="clist" id="d-cats"></div>
+          </div>
+        </div>
+
+        <div class="g2">
+          <div class="card">
+            <div class="card-hd"><div class="card-title">Spending Split</div></div>
+            <div class="ch"><canvas id="ch-donut"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-hd"><div class="card-title">Daily Spending This Month</div></div>
+            <div class="ch"><canvas id="ch-daily"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ════ SAVINGS VIEW ════ -->
+      <div class="view" id="view-savings">
+        <div class="stats-row mb14">
+          <div class="sc" style="--sc-clr:var(--acc2)">
+            <div class="sc-lbl">Total Income</div>
+            <div class="sc-val" id="sv-income">₹0</div>
+          </div>
+          <div class="sc" style="--sc-clr:var(--danger)">
+            <div class="sc-lbl">Total Spent</div>
+            <div class="sc-val" id="sv-spent">₹0</div>
+          </div>
+          <div class="sc" style="--sc-clr:var(--acc)">
+            <div class="sc-lbl">Total Saved</div>
+            <div class="sc-val" id="sv-saved">₹0</div>
+          </div>
+          <div class="sc" style="--sc-clr:var(--warn)">
+            <div class="sc-lbl">Savings Rate</div>
+            <div class="sc-val" id="sv-rate">0%</div>
+            <div class="sc-sub" id="sv-rate-sub"></div>
+          </div>
+        </div>
+
+        <div class="card mb14">
+          <div class="card-hd">
+            <div class="card-title">Income vs Expenses vs Savings</div>
+          </div>
+          <div class="ch-xl"><canvas id="ch-sv-chart"></canvas></div>
+        </div>
+
+        <div class="card mb14">
+          <div class="card-hd"><div class="card-title">All Time Savings (till today)</div></div>
+          <div class="stats-row" style="flex-wrap:wrap;gap:10px;padding:4px 0">
+            <div class="sc" style="--sc-clr:var(--acc)">
+              <div class="sc-lbl">Total Saved</div>
+              <div class="sc-val" id="sv-at-saved">₹0</div>
+            </div>
+            <div class="sc" style="--sc-clr:var(--acc2)">
+              <div class="sc-lbl">Total Income</div>
+              <div class="sc-val" id="sv-at-income">₹0</div>
+            </div>
+            <div class="sc" style="--sc-clr:var(--danger)">
+              <div class="sc-lbl">Total Spent</div>
+              <div class="sc-val" id="sv-at-spent">₹0</div>
+            </div>
+            <div class="sc" style="--sc-clr:var(--warn)">
+              <div class="sc-lbl">Avg / Month</div>
+              <div class="sc-val" id="sv-at-avg">₹0</div>
+              <div class="sc-sub" id="sv-at-months"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hd"><div class="card-title">Month-wise Breakdown</div></div>
+          <table class="week-table">
+            <thead>
+              <tr>
+                <th>Month</th>
+                <th style="text-align:right">Income</th>
+                <th style="text-align:right">Expenses</th>
+                <th style="text-align:right">Saved</th>
+                <th style="text-align:right">Rate</th>
+                <th style="text-align:right">Cumulative</th>
+              </tr>
+            </thead>
+            <tbody id="sv-table"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ════ DAY VIEW ════ -->
+      <div class="view" id="view-day">
+        <div class="g2 mb14">
+          <!-- Calendar -->
+          <div class="card">
+            <div class="card-hd">
+              <div class="card-title">Calendar Heatmap</div>
+              <span id="dv-month-lbl" style="font-size:0.75rem;color:var(--txt2)"></span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:6px">
+              <div class="cal-dow">Sun</div><div class="cal-dow">Mon</div>
+              <div class="cal-dow">Tue</div><div class="cal-dow">Wed</div>
+              <div class="cal-dow">Thu</div><div class="cal-dow">Fri</div>
+              <div class="cal-dow">Sat</div>
+            </div>
+            <div class="cal-grid" id="dv-cal"></div>
+            <div class="legend" style="margin-top:12px">
+              <div class="legend-item">
+                <div class="legend-dot" style="background:rgba(74,222,128,0.12);border:1px solid rgba(74,222,128,0.3)"></div> Low
+              </div>
+              <div class="legend-item">
+                <div class="legend-dot" style="background:rgba(74,222,128,0.45)"></div> Med
+              </div>
+              <div class="legend-item">
+                <div class="legend-dot" style="background:rgba(74,222,128,0.8)"></div> High
+              </div>
+              <div class="legend-item">
+                <div class="legend-dot" style="background:transparent;border:1px solid var(--acc)"></div> Today
+              </div>
+            </div>
+          </div>
+
+          <!-- Day stats -->
+          <div>
+            <div class="stats-row stats-row-2 mb14">
+              <div class="sc" style="--sc-clr:var(--danger);padding:14px">
+                <div class="sc-lbl">Day Spent</div>
+                <div class="sc-val" id="dv-spent">₹0</div>
+              </div>
+              <div class="sc" style="--sc-clr:var(--acc2);padding:14px">
+                <div class="sc-lbl">Transactions</div>
+                <div class="sc-val" id="dv-txn">0</div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-hd"><div class="card-title">Top Categories Today</div></div>
+              <div class="clist" id="dv-cats"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Day panel -->
+        <div class="day-panel mb14">
+          <div class="day-panel-title">
+            Expenses on <span class="day-panel-date" id="dv-panel-date">—</span>
+          </div>
+          <div class="elist" id="dv-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-hd"><div class="card-title">Spending Trend — Last 30 Days</div></div>
+          <div class="ch"><canvas id="ch-dv-trend"></canvas></div>
+        </div>
+      </div>
+
+      <!-- ════ MONTH VIEW ════ -->
+      <div class="view" id="view-month">
+        <div class="stats-row mb14">
+          <div class="sc" style="--sc-clr:var(--acc2)">
+            <div class="sc-lbl">Income</div>
+            <div class="sc-val" id="mv-income">₹0</div>
+          </div>
+          <div class="sc" style="--sc-clr:var(--danger)">
+            <div class="sc-lbl">Total Spent</div>
+            <div class="sc-val" id="mv-spent">₹0</div>
+          </div>
+          <div class="sc" style="--sc-clr:var(--acc)">
+            <div class="sc-lbl">Saved</div>
+            <div class="sc-val" id="mv-saved">₹0</div>
+          </div>
+          <div class="sc" style="--sc-clr:var(--warn)">
+            <div class="sc-lbl">Transactions</div>
+            <div class="sc-val" id="mv-txn">0</div>
+          </div>
+        </div>
+
+        <div class="g2 mb14">
+          <div class="card">
+            <div class="card-hd"><div class="card-title">Daily Breakdown</div></div>
+            <div class="ch-lg"><canvas id="ch-mv-daily"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-hd"><div class="card-title">Category Split</div></div>
+            <div class="ch-lg"><canvas id="ch-mv-cat"></canvas></div>
+          </div>
+        </div>
+
+        <div class="g2 mb14">
+          <div class="card">
+            <div class="card-hd"><div class="card-title">Week-wise Summary</div></div>
+            <table class="week-table">
+              <thead>
+                <tr><th>Week</th><th>Share</th><th>Amount</th><th>Txns</th></tr>
+              </thead>
+              <tbody id="mv-weeks"></tbody>
+            </table>
+          </div>
+          <div class="card">
+            <div class="card-hd"><div class="card-title">Top Expenses</div></div>
+            <div class="elist" id="mv-top"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hd"><div class="card-title">All Expenses This Month</div></div>
+          <div class="search-row">
+            <input type="text" id="mv-search" placeholder="Search…" oninput="MonthView._renderFilteredList(expsIn(AppState.expenses,toYM(AppState.currentPeriod)))">
+            <select id="mv-cat-filter" onchange="MonthView._renderFilteredList(expsIn(AppState.expenses,toYM(AppState.currentPeriod)))">
+              <option value="">All Categories</option>
+            </select>
+          </div>
+          <div class="elist elist-tall" id="mv-list"></div>
+        </div>
+      </div>
+
+      <!-- ════ YEAR VIEW ════ -->
+      <div class="view" id="view-year">
+        <div class="stats-row mb14">
+          <div class="sc" style="--sc-clr:var(--acc2)">
+            <div class="sc-lbl">Total Income</div>
+            <div class="sc-val" id="yv-income">₹0</div>
+          </div>
+          <div class="sc" style="--sc-clr:var(--danger)">
+            <div class="sc-lbl">Total Spent</div>
+            <div class="sc-val" id="yv-spent">₹0</div>
+          </div>
+          <div class="sc" style="--sc-clr:var(--acc)">
+            <div class="sc-lbl">Total Saved</div>
+            <div class="sc-val" id="yv-saved">₹0</div>
+          </div>
+          <div class="sc" style="--sc-clr:var(--warn)">
+            <div class="sc-lbl">Transactions</div>
+            <div class="sc-val" id="yv-txn">0</div>
+          </div>
+        </div>
+
+        <div class="card mb14">
+          <div class="card-hd"><div class="card-title">Monthly Overview — All 12 Months</div></div>
+          <div class="ch-xl"><canvas id="ch-yv-monthly"></canvas></div>
+        </div>
+
+        <div class="g2 mb14">
+          <div class="card">
+            <div class="card-hd"><div class="card-title">Category Totals This Year</div></div>
+            <div class="ch"><canvas id="ch-yv-cat"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-hd">
+              <div class="card-title">Month Cards</div>
+              <span style="font-size:0.7rem;color:var(--txt3)">Click to drill down</span>
+            </div>
+            <div class="month-grid" id="yv-month-grid"></div>
+          </div>
+        </div>
+
+        <div class="g2">
+          <div class="card">
+            <div class="card-hd"><div class="card-title">Year-over-Year Comparison</div></div>
+            <div class="ch"><canvas id="ch-yv-yoy"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-hd"><div class="card-title">Cumulative Spending This Year</div></div>
+            <div class="ch"><canvas id="ch-yv-cum"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ════ ALL EXPENSES ════ -->
+      <div class="view" id="view-expenses">
+        <div class="card">
+          <div class="search-row">
+            <input type="text" id="ae-search" placeholder="Search all expenses…" oninput="AllExpensesView._applyFilters()">
+            <select id="ae-cat" onchange="AllExpensesView._applyFilters()">
+              <option value="">All Categories</option>
+            </select>
+            <select id="ae-sort" onchange="AllExpensesView._applyFilters()">
+              <option value="date-d">Newest first</option>
+              <option value="date-a">Oldest first</option>
+              <option value="amt-d">Highest amount</option>
+              <option value="amt-a">Lowest amount</option>
+            </select>
+            <input type="date" id="ae-from" onchange="AllExpensesView._applyFilters()" title="From date" style="min-width:130px">
+            <input type="date" id="ae-to"   onchange="AllExpensesView._applyFilters()" title="To date"   style="min-width:130px">
+          </div>
+          <div style="font-size:0.8rem;color:var(--txt2);margin-bottom:10px;font-weight:500" id="ae-count"></div>
+          <div class="elist elist-tall" id="ae-list"></div>
+        </div>
+      </div>
+
+      <!-- ════ ADD EXPENSE ════ -->
+      <div class="view" id="view-add">
+        <div class="card" style="max-width:560px">
+          <div class="card-hd">
+            <div class="card-title" id="f-form-title">New Expense</div>
+          </div>
+          <div class="fgrid">
+            <div class="fg">
+              <label>Amount (₹) *</label>
+              <input type="number" id="f-amt" placeholder="0.00" min="0" step="0.01">
+            </div>
+            <div class="fg">
+              <label>Date *</label>
+              <input type="date" id="f-date">
+            </div>
+            <div class="fg">
+              <label>Category *</label>
+              <select id="f-cat"></select>
+            </div>
+            <div class="fg">
+              <label>Title *</label>
+              <input type="text" id="f-note" placeholder="e.g. Groceries at D-Mart">
+            </div>
+            <div class="fg full">
+              <label>Additional Notes</label>
+              <textarea id="f-extra" placeholder="Optional details…"></textarea>
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;margin-top:18px">
+            <button class="btn btn-pri" onclick="Expenses.saveFromForm()">Save Expense</button>
+            <button class="btn btn-sec" onclick="Expenses.clearForm()">Clear</button>
+          </div>
+          <input type="hidden" id="f-eid">
+        </div>
+      </div>
+
+      <!-- ════ ADD INCOME ════ -->
+      <div class="view" id="view-income-add">
+        <div class="card" style="max-width:560px">
+          <div class="card-hd">
+            <div class="card-title" id="fi-form-title">New Income</div>
+          </div>
+          <div class="fgrid">
+            <div class="fg">
+              <label>Amount (₹) *</label>
+              <input type="number" id="fi-amt" placeholder="0.00" min="0" step="0.01">
+            </div>
+            <div class="fg">
+              <label>Date *</label>
+              <input type="date" id="fi-date">
+            </div>
+            <div class="fg">
+              <label>Source *</label>
+              <select id="fi-source">
+                <option>Salary</option>
+                <option>Bonus</option>
+                <option>Incentive</option>
+                <option>Freelance</option>
+                <option>Gift</option>
+                <option>Other</option>
+              </select>
+            </div>
+            <div class="fg">
+              <label>Note</label>
+              <input type="text" id="fi-note" placeholder="e.g. Q2 performance bonus">
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;margin-top:18px">
+            <button class="btn btn-pri" onclick="Income.saveFromForm()">Save Income</button>
+            <button class="btn btn-sec" onclick="Income.clearForm()">Clear</button>
+          </div>
+          <input type="hidden" id="fi-eid">
+        </div>
+      </div>
+
+      <!-- ════ ALL INCOME ════ -->
+      <div class="view" id="view-income-list">
+        <div class="card">
+          <div class="card-hd">
+            <div class="card-title">Income Entries</div>
+            <button class="btn btn-pri btn-sm" onclick="Nav.go('income-add', document.querySelector('[data-v=income-add]'))">＋ Add</button>
+          </div>
+          <div class="search-row">
+            <input type="text" id="il-search" placeholder="Search income…" oninput="IncomeListView._applyFilters()">
+            <select id="il-source" onchange="IncomeListView._applyFilters()">
+              <option value="">All Sources</option>
+              <option>Salary</option>
+              <option>Bonus</option>
+              <option>Incentive</option>
+              <option>Freelance</option>
+              <option>Gift</option>
+              <option>Other</option>
+            </select>
+            <input type="date" id="il-from" onchange="IncomeListView._applyFilters()" title="From date" style="min-width:130px">
+            <input type="date" id="il-to"   onchange="IncomeListView._applyFilters()" title="To date"   style="min-width:130px">
+          </div>
+          <div style="font-size:0.72rem;color:var(--txt3);margin-bottom:10px" id="il-count"></div>
+          <div class="elist elist-tall" id="il-list"></div>
+        </div>
+      </div>
+
+      <!-- ════ SETTINGS ════ -->
+      <div class="view" id="view-settings">
+
+        <div class="stg-sec">
+          <div class="stg-hd">💰 Monthly Income</div>
+          <div class="card" style="max-width:480px">
+            <div class="fg" style="margin-bottom:12px">
+              <label>Default Monthly Income (₹)</label>
+              <div style="display:flex;gap:10px">
+                <input type="number" id="si-amt" placeholder="e.g. 50000" style="flex:1">
+                <button class="btn btn-pri" onclick="SettingsView.saveIncome()">Save</button>
+              </div>
+            </div>
+            <div style="font-size:0.74rem;color:var(--txt3)">
+              Current: <span id="si-cur" style="color:var(--acc);font-family:var(--mono)">₹0</span>
+            </div>
+
+            <div style="margin-top:16px;border-top:1px solid var(--bdr);padding-top:14px">
+              <div style="font-size:0.8rem;font-weight:600;color:var(--txt2);margin-bottom:10px">Salary Revisions <span style="font-weight:400;color:var(--txt3)">(appraisal / new package)</span></div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">
+                <div class="fg" style="flex-shrink:0">
+                  <label>Year</label>
+                  <select id="si-rev-year" style="width:90px"></select>
+                </div>
+                <div class="fg" style="flex-shrink:0">
+                  <label>Month</label>
+                  <select id="si-rev-month" style="width:110px">
+                    <option value="01">January</option>
+                    <option value="02">February</option>
+                    <option value="03">March</option>
+                    <option value="04">April</option>
+                    <option value="05">May</option>
+                    <option value="06">June</option>
+                    <option value="07">July</option>
+                    <option value="08">August</option>
+                    <option value="09">September</option>
+                    <option value="10">October</option>
+                    <option value="11">November</option>
+                    <option value="12">December</option>
+                  </select>
+                </div>
+                <div class="fg" style="flex:1;min-width:130px">
+                  <label>Hike / Increment Amount (₹)</label>
+                  <input type="number" id="si-rev-amt" placeholder="e.g. 10000">
+                </div>
+                <button class="btn btn-pri" onclick="SettingsView.saveRevision()" style="align-self:flex-end">Add</button>
+              </div>
+              <div id="si-rev-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stg-sec">
+          <div class="stg-hd">🏷 Categories</div>
+          <div class="card">
+            <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;align-items:flex-end">
+              <div class="fg" style="flex:1;min-width:120px">
+                <label>Name</label>
+                <input type="text" id="sc-name" placeholder="e.g. Subscriptions">
+              </div>
+              <div class="fg" style="flex-shrink:0">
+                <label>Color</label>
+                <input type="color" id="sc-color" value="#4ade80" style="width:48px">
+              </div>
+              <button class="btn btn-pri" onclick="SettingsView.addCat()" style="align-self:flex-end">Add</button>
+            </div>
+            <div id="sc-list" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+          </div>
+        </div>
+
+        <div class="stg-sec">
+          <div class="stg-hd">📦 Data Management</div>
+          <div class="card">
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+              <button class="btn btn-sec" onclick="SettingsView.exportCSV()">⬇ Export CSV</button>
+              <button class="btn btn-sec" onclick="SettingsView.exportJSON()">⬇ Export JSON</button>
+              <button class="btn btn-sec" onclick="SettingsView.triggerImport()">⬆ Import JSON</button>
+              <button class="btn btn-danger" onclick="SettingsView.clearAll()">🗑 Clear All Data</button>
+            </div>
+            <input type="file" id="import-file" accept=".json" style="display:none"
+                   onchange="SettingsView.handleImport(event)">
+            <div style="font-size:0.72rem;color:var(--txt3)" id="ds-info"></div>
+          </div>
+        </div>
+
+      </div><!-- /settings -->
+
+    </div><!-- /page-body -->
+  </div><!-- /content -->
+</div><!-- /app -->
+
+
+<!-- ════════════════════════════════
+     EDIT EXPENSE MODAL
+════════════════════════════════ -->
+<div class="modal-ov" id="edit-modal" onclick="Modal.handleOverlayClick(event,'edit-modal')">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title">Edit Expense</div>
+      <!-- X BUTTON — always closes the modal -->
+      <button class="modal-close-btn" onclick="Modal.close('edit-modal')" aria-label="Close">✕</button>
+    </div>
+    <div class="fgrid">
+      <div class="fg">
+        <label>Amount (₹)</label>
+        <input type="number" id="m-amt" min="0" step="0.01">
+      </div>
+      <div class="fg">
+        <label>Date</label>
+        <input type="date" id="m-date">
+      </div>
+      <div class="fg">
+        <label>Category</label>
+        <select id="m-cat"></select>
+      </div>
+      <div class="fg">
+        <label>Title</label>
+        <input type="text" id="m-note">
+      </div>
+      <div class="fg full">
+        <label>Notes</label>
+        <textarea id="m-extra"></textarea>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-sec" onclick="Modal.close('edit-modal')">Cancel</button>
+      <button class="btn btn-pri" onclick="Expenses.saveFromModal()">Update</button>
+    </div>
+    <input type="hidden" id="m-id">
+  </div>
+</div>
+
+<!-- INCOME EDIT MODAL -->
+<div class="modal-ov" id="income-modal" onclick="Modal.handleOverlayClick(event,'income-modal')">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title">Edit Income</div>
+      <button class="modal-close-btn" onclick="Modal.close('income-modal')" aria-label="Close">✕</button>
+    </div>
+    <div class="fgrid">
+      <div class="fg">
+        <label>Amount (₹)</label>
+        <input type="number" id="mi-amt" min="0" step="0.01">
+      </div>
+      <div class="fg">
+        <label>Date</label>
+        <input type="date" id="mi-date">
+      </div>
+      <div class="fg">
+        <label>Source</label>
+        <select id="mi-source">
+          <option>Salary</option>
+          <option>Bonus</option>
+          <option>Incentive</option>
+          <option>Freelance</option>
+          <option>Gift</option>
+          <option>Other</option>
+        </select>
+      </div>
+      <div class="fg">
+        <label>Note</label>
+        <input type="text" id="mi-note">
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-sec" onclick="Modal.close('income-modal')">Cancel</button>
+      <button class="btn btn-pri" onclick="Income.saveFromModal()">Update</button>
+    </div>
+    <input type="hidden" id="mi-id">
+  </div>
+</div>
+
+<!-- BOOT OVERLAY (loading / connection error) -->
+<div class="boot-ov" id="boot-ov">
+  <div class="boot-card">
+    <div class="boot-spinner" id="boot-spinner"></div>
+    <div class="boot-icon" id="boot-icon" style="display:none">⚠</div>
+    <div class="boot-title" id="boot-title">Connecting to local server…</div>
+    <div class="boot-msg" id="boot-msg">Loading your expense data from the local database.</div>
+    <button class="btn btn-pri" id="boot-retry" style="display:none" onclick="init()">↻ Retry</button>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- ════════════════════════════════
+     SCRIPTS — load order matters
+════════════════════════════════ -->
+<script src="js/db.js"></script>
+<script src="js/state.js"></script>
+<script src="js/utils.js"></script>
+<script src="js/expenses.js"></script>
+<script src="js/income.js"></script>
+<script src="js/views/savings.js"></script>
+<script src="js/views/dashboard.js"></script>
+<script src="js/views/day.js"></script>
+<script src="js/views/month.js"></script>
+<script src="js/views/year.js"></script>
+<script src="js/views/allExpenses.js"></script>
+<script src="js/views/settings.js"></script>
+<script src="js/app.js"></script>
+
+</body>
+</html>
