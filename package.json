@@ -4,12 +4,16 @@
   "description": "₹xpense — local-first personal finance dashboard with a SQLite-backed API",
   "private": true,
   "scripts": {
-    "start": "node --env-file-if-exists=.env server/server.js"
+    "start": "node --env-file-if-exists=.env server/server.js",
+    "test": "node --test tests/*.test.mjs"
   },
   "engines": {
     "node": ">=22.9.0"
   },
   "dependencies": {
     "@libsql/client": "^0.18.0"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^23.11.1"
   }
 }
