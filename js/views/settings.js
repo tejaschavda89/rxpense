@@ -11,6 +11,7 @@ const SettingsView = {
     this._renderDataStats();
     this._initRevisionSelects();
     this._renderRevisions();
+    Auth.renderSettings();
   },
 
   async saveIncome() {

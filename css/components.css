@@ -554,3 +554,56 @@ input[type="color"] {
 .boot-title { font-size: 1rem; font-weight: 800; color: var(--txt); }
 .boot-msg   { font-size: 0.8rem; color: var(--txt2); line-height: 1.6; margin-bottom: 6px; }
 .boot-card .btn { margin-top: 8px; }
+
+/* ══ LOCK SCREEN (login / PIN) ══ */
+.auth-ov {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;           /* above the boot overlay */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: var(--bg);
+  transition: opacity .2s ease, visibility .2s ease;
+}
+.auth-ov.hide { opacity: 0; visibility: hidden; pointer-events: none; }
+.auth-card {
+  width: 100%;
+  max-width: 340px;
+  padding: 32px 28px;
+  background: var(--bg2);
+  border: 1px solid var(--bdr2);
+  border-radius: var(--R);
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+.auth-card form, .auth-card #auth-pin { display: flex; flex-direction: column; gap: 12px; text-align: left; }
+.auth-logo { margin: 0 auto 16px; }
+.auth-title { font-size: 1.05rem; font-weight: 800; text-align: center; margin-bottom: 4px; }
+.auth-error { min-height: 1.1em; font-size: 0.76rem; color: var(--danger); text-align: center; }
+.auth-submit { width: 100%; justify-content: center; }
+.auth-link {
+  background: none;
+  border: none;
+  color: var(--txt2);
+  font: inherit;
+  font-size: 0.76rem;
+  cursor: pointer;
+  align-self: center;
+}
+.auth-link:hover { color: var(--acc); }
+
+.pin-box { position: relative; display: flex; justify-content: center; padding: 14px 0; cursor: text; }
+.pin-dots { display: flex; gap: 14px; }
+.pin-dot {
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--bdr2);
+  transition: background .12s ease, border-color .12s ease;
+}
+.pin-dot.on { background: var(--acc); border-color: var(--acc); }
+/* Real input stays focusable (mobile numeric keyboard) but is visually replaced by the dots */
+.pin-input { position: absolute; inset: 0; opacity: 0; width: 100%; font-size: 16px; }
+
+.sb-lock { margin: 0 8px 6px; width: auto; }

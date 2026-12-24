@@ -16,9 +16,13 @@ const fs    = require('node:fs');
 const { URL } = require('node:url');
 
 const Store = require('./db');
+const Auth  = require('./auth');
 
 const PORT      = process.env.PORT || 5174;
 const ROOT_DIR  = path.join(__dirname, '..');
+
+// Only the frontend is public; server code, the database and dotfiles are never served.
+const PUBLIC_PATH = /^\/(index\.html)?$|^\/(css|js)\/[\w./-]+$/;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -63,6 +67,9 @@ function readBody(req) {
 
 /* ── static file serving (sandboxed to ROOT_DIR) ── */
 function serveStatic(req, res, pathname) {
+  if (!PUBLIC_PATH.test(pathname)) {
+    res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('Not found'); return;
+  }
   let rel = pathname === '/' ? '/index.html' : pathname;
   const filePath = path.normalize(path.join(ROOT_DIR, rel));
 
@@ -92,6 +99,19 @@ async function handleApi(req, res, pathname) {
     /* health check */
     if (resource === 'health') {
       return sendJSON(res, 200, { ok: true });
+    }
+
+    /* login / PIN / logout — reachable without a session */
+    if (resource === 'auth') {
+      return await Auth.handleAuth(req, res, key, { sendJSON, readBody });
+    }
+
+    /* every other endpoint needs a signed-in session */
+    if (!Auth.isConfigured()) {
+      return sendJSON(res, 503, { error: 'Login is not set up: set APP_USERNAME and APP_PASSWORD env vars.' });
+    }
+    if (!(await Auth.authenticate(req, res))) {
+      return sendJSON(res, 401, { error: 'Not signed in' });
     }
 
     /* ── /api/expenses ── */
@@ -187,6 +207,7 @@ if (require.main === module) {
   server.listen(PORT, () => {
     console.log(`₹xpense running at http://localhost:${PORT}`);
     console.log(process.env.TURSO_URL ? 'Data stored in Turso' : 'Data stored locally in server/data/rxpense.sqlite');
+    if (!Auth.isConfigured()) console.warn('⚠ APP_USERNAME / APP_PASSWORD are not set — the app will refuse all logins.');
   });
 }
 

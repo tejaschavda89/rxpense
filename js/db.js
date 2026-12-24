@@ -13,7 +13,7 @@
 const DB = (() => {
   const API_BASE = '/api';
 
-  async function request(path, opts = {}) {
+  async function request(path, opts = {}, retried = false) {
     let res;
     try {
       res = await fetch(API_BASE + path, {
@@ -22,6 +22,11 @@ const DB = (() => {
       });
     } catch (err) {
       throw new Error('Could not reach the local server. Is `npm start` running?');
+    }
+    if (res.status === 401 && !retried) {
+      // Session expired: show the lock screen, then retry once signed in again.
+      await Auth.handleUnauthorized();
+      return request(path, opts, true);
     }
     if (res.status === 404) return null;
     if (res.status === 204) return null;

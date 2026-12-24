@@ -39,6 +39,13 @@ const SCHEMA = `
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
   );
+
+  -- Login state (signing secret, PIN hash, failed-attempt counters).
+  -- Kept apart from meta so it is never exposed or wiped through /api/meta.
+  CREATE TABLE IF NOT EXISTS auth (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
 `;
 
 function expenseParams(exp) {
@@ -99,6 +106,16 @@ const SQL = {
     ON CONFLICT(key) DO UPDATE SET value=@value
   `,
   clearMeta: 'DELETE FROM meta',
+
+  getAuth:    'SELECT * FROM auth WHERE key = ?',
+  upsertAuth: `
+    INSERT INTO auth (key, value) VALUES (@key, @value)
+    ON CONFLICT(key) DO UPDATE SET value=@value
+  `,
+  insertAuthIfAbsent: `
+    INSERT INTO auth (key, value) VALUES (@key, @value)
+    ON CONFLICT(key) DO NOTHING
+  `,
 };
 
 /* ── Turso (cloud) store — used when TURSO_URL is set, e.g. on Vercel ── */
@@ -182,6 +199,13 @@ function createTursoStore() {
       return value;
     },
     async clearMeta() { await run(SQL.clearMeta); },
+
+    async getAuth(key) {
+      const row = (await run(SQL.getAuth, [key])).rows[0];
+      return row ? JSON.parse(row.value) : null;
+    },
+    async putAuth(key, value) { await run(SQL.upsertAuth, { key, value: JSON.stringify(value) }); },
+    async addAuthIfAbsent(key, value) { await run(SQL.insertAuthIfAbsent, { key, value: JSON.stringify(value) }); },
   };
 }
 
@@ -236,6 +260,13 @@ function createLocalStore() {
       return value;
     },
     clearMeta() { stmts.clearMeta.run(); },
+
+    getAuth(key) {
+      const row = stmts.getAuth.get(key);
+      return row ? JSON.parse(row.value) : null;
+    },
+    putAuth(key, value) { stmts.upsertAuth.run({ key, value: JSON.stringify(value) }); },
+    addAuthIfAbsent(key, value) { stmts.insertAuthIfAbsent.run({ key, value: JSON.stringify(value) }); },
   };
 }
 

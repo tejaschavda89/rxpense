@@ -22,6 +22,7 @@ rxpense/
 │
 ├── server/
 │   ├── server.js               ← Local HTTP server (static files + REST API)
+│   ├── auth.js                 ← Login, PIN unlock, signed session cookies
 │   ├── db.js                   ← SQLite storage layer (node:sqlite, zero deps)
 │   └── data/                   ← rxpense.sqlite lives here (created on first run)
 │
@@ -31,6 +32,7 @@ rxpense/
 │
 ├── js/
 │   ├── db.js                   ← API client (talks to the local backend over fetch)
+│   ├── auth.js                 ← Lock screen, PIN unlock, Settings → Security
 │   ├── state.js                ← App state, defaults, load/save helpers
 │   ├── utils.js                ← Formatting, DOM helpers, chart config
 │   ├── expenses.js             ← Expense CRUD (add, edit, delete)
@@ -68,6 +70,33 @@ rxpense/
 Data now lives in one shared SQLite file rather than per-browser storage, so
 opening the app from a different browser or device shows the same data —
 as long as it can reach the server.
+
+---
+
+## 🔒 Login & PIN
+
+The app (and every `/api/*` endpoint) requires signing in.
+
+- **Username & password** come from environment variables. Without them
+  the server refuses every request:
+  - `APP_USERNAME`: your login name
+  - `APP_PASSWORD`: a long, unique password
+  - `SESSION_SECRET` (optional): signing key for login cookies. If unset, a
+    random one is generated and stored in the database.
+- **PIN for quick unlock:** after signing in, go to **Settings → Security**
+  and set a 4–6 digit PIN. On any device where you've signed in with your
+  password in the last 30 days, you can then unlock with just the PIN.
+- **Auto-lock:** the screen locks after 15 minutes of inactivity, and the
+  server session expires after 30 minutes without requests. Use **🔒 Lock**
+  in the sidebar to lock right away.
+- **Brute-force protection:** 5 wrong passwords lock sign-in for 15
+  minutes. 5 wrong PINs sign out every device, after which you need the
+  password again.
+- **Sign out all devices** (Settings → Security) revokes every session and
+  trusted device at once.
+
+Run locally: copy `.env.example` to `.env`, fill in the values, then run
+`npm start`. It loads `.env` automatically, and git ignores that file.
 
 ---
 
@@ -126,8 +155,8 @@ local file otherwise — the REST contract and entire frontend stay unchanged.
 
 Vercel doesn't run `npm start`; `/api/*` is served by `api/index.js`
 (routed via `vercel.json`), which reuses the same handler as the local server.
-Set `TURSO_URL` and `TURSO_TOKEN` in **Vercel → Project → Settings →
-Environment Variables**, then redeploy.
+Set `TURSO_URL`, `TURSO_TOKEN`, `APP_USERNAME` and `APP_PASSWORD` in
+**Vercel → Project → Settings → Environment Variables**, then redeploy.
 
 ---
 

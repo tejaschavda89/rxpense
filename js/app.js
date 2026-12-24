@@ -182,6 +182,7 @@ async function init() {
 
   try {
     await DB.init();
+    await Auth.ensure();
     await loadState();
   } catch (err) {
     Boot.showError(err.message || 'Unable to reach the local server. Make sure it is running (`npm start`) and reload.');
