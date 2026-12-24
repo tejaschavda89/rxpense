@@ -36,16 +36,19 @@ const Nav = {
     document.querySelectorAll('.view').forEach(v => v.classList.remove('act'));
     document.getElementById('view-' + viewName).classList.add('act');
 
-    // Update nav buttons
-    document.querySelectorAll('.nb').forEach(b => b.classList.remove('act'));
-    if (btn) btn.classList.add('act');
+    // Highlight every nav entry for this view (sidebar + phone tab bar)
+    document.querySelectorAll('.nb, .tab').forEach(b => b.classList.remove('act'));
+    document.querySelectorAll(`.nb[data-v="${viewName}"], .tab[data-v="${viewName}"]`)
+      .forEach(b => b.classList.add('act'));
+    this.toggleDrawer(false);
 
     AppState.activeView = viewName;
     document.getElementById('page-title').textContent = PAGE_TITLES[viewName];
 
     // Period nav visibility
     const mode = PERIOD_MODE[viewName];
-    document.getElementById('period-nav').style.display = mode === 'none' ? 'none' : 'flex';
+    // Views without a period ('none') or showing everything ('all') have nothing to shift
+    document.getElementById('period-nav').style.display = (mode === 'none' || mode === 'all') ? 'none' : 'flex';
     this._updatePeriodLabel();
 
     // Render the view
@@ -61,6 +64,11 @@ const Nav = {
       const fd = document.getElementById('fi-date');
       if (!fd.value) fd.value = today();
     }
+  },
+
+  /** Phone layout: open/close the slide-out menu */
+  toggleDrawer(open) {
+    document.querySelector('.app').classList.toggle('nav-open', open);
   },
 
   shiftPeriod(delta) {

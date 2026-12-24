@@ -647,6 +647,15 @@
 
     </div><!-- /page-body -->
   </div><!-- /content -->
+  <!-- Phone only: backdrop for the slide-out menu, and the bottom tab bar -->
+  <div class="nav-backdrop" onclick="Nav.toggleDrawer(false)"></div>
+  <nav class="tabbar" aria-label="Main">
+    <button class="tab act" data-v="dashboard" onclick="Nav.go('dashboard')"><span class="ico">◈</span>Home</button>
+    <button class="tab" data-v="month" onclick="Nav.go('month')"><span class="ico">⊞</span>Month</button>
+    <button class="tab tab-add" data-v="add" onclick="Nav.go('add')" aria-label="Add expense"><span class="ico">＋</span></button>
+    <button class="tab" data-v="expenses" onclick="Nav.go('expenses')"><span class="ico">≡</span>Expenses</button>
+    <button class="tab" onclick="Nav.toggleDrawer(true)"><span class="ico">☰</span>More</button>
+  </nav>
 </div><!-- /app -->
 
 
@@ -747,7 +756,8 @@
     <div class="logo-icon auth-logo">₹</div>
 
     <form id="auth-login" onsubmit="Auth.submitLogin(event)" autocomplete="on">
-      <div class="auth-title">Sign in to ₹xpense</div>
+      <div class="auth-title">Welcome back</div>
+      <div class="auth-sub">Sign in to your ₹xpense dashboard</div>
       <div class="fg">
         <label for="auth-user">Username</label>
         <input type="text" id="auth-user" name="username" autocomplete="username" autocapitalize="none" required>

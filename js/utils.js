@@ -125,7 +125,7 @@ function expenseItemHTML(e, { showDate = false } = {}) {
     : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
   return `
     <div class="ei">
-      <div class="ei-dot" style="background:${c.color}"></div>
+      <div class="ei-ico" style="--cat:${c.color}">${(c.name || '?').trim().charAt(0).toUpperCase()}</div>
       <div class="ei-info">
         <div class="ei-name">${e.note}</div>
         <div class="ei-meta">${c.name} · ${ds}${e.extra ? ' · ' + e.extra : ''}</div>
@@ -140,7 +140,7 @@ function expenseItemHTML(e, { showDate = false } = {}) {
 
 /** Chart axis style shared config */
 const ChartDefaults = {
-  tick: { color: '#4e5468', font: { family: "'JetBrains Mono', monospace", size: 10 } },
+  tick: { color: '#5f667c', font: { family: "'Plus Jakarta Sans', sans-serif", size: 10, weight: 600 } },
   grid: { color: 'rgba(255,255,255,0.04)' },
   border: { color: 'transparent' },
   axStyle() {
