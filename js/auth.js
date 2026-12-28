@@ -22,12 +22,17 @@ const Auth = (() => {
   const $ = (id) => document.getElementById(id);
 
   async function call(action, method = 'GET', body) {
-    const res = await fetch('/api/auth/' + action, {
-      method,
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: body ? JSON.stringify(body) : undefined,
-    });
+    let res;
+    try {
+      res = await fetch('/api/auth/' + action, {
+        method,
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } catch {
+      throw new Error('No connection. Check your internet and try again.');
+    }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       const err = new Error(data.error || `Request failed (${res.status})`);
@@ -58,17 +63,11 @@ const Auth = (() => {
       ($('auth-user').value ? $('auth-pass') : $('auth-user')).focus();
     }
     if (mode === 'pin') {
-      const input = $('auth-pin-input');
-      input.value = '';
-      input.maxLength = status.pinLength || 6;
-      renderPinDots();
-      input.focus();
+      const n = status.pinLength;
+      $('auth-pin-sub').textContent = n ? `Enter your ${n}-digit PIN to unlock` : 'Enter your PIN to unlock';
+      unlockPad.configure({ slots: n || 4, min: n || 4, max: n || 6, autoLen: n || 0 });
     }
-    if (mode === 'setpin') {
-      $('auth-new-pin').value = '';
-      $('auth-new-pin2').value = '';
-      $('auth-new-pin').focus();
-    }
+    if (mode === 'setpin') setPinStep(1);
   }
 
   function hide() {
@@ -77,20 +76,128 @@ const Auth = (() => {
 
   function setError(msg) {
     $('auth-error-login').textContent = mode === 'login' ? msg : '';
-    $('auth-error-pin').textContent   = mode === 'pin'   ? msg : '';
-    $('auth-error-setpin').textContent = mode === 'setpin' ? msg : '';
   }
 
-  function renderPinDots() {
-    const len    = status && status.pinLength ? status.pinLength : 4;
-    const filled = $('auth-pin-input').value.length;
-    $('auth-pin-dots').innerHTML = Array.from({ length: len }, (_, i) =>
-      `<span class="pin-dot${i < filled ? ' on' : ''}"></span>`).join('');
+  /** Disable a form while it submits; its main button shows a spinner. */
+  function busy(formId, on, label = 'Please wait…') {
+    const form = $(formId);
+    form.querySelectorAll('button, input').forEach((el) => { el.disabled = on; });
+    const btn = form.querySelector('.auth-submit');
+    if (!btn) return;
+    if (on) {
+      btn.dataset.label = btn.innerHTML;
+      btn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span>${label}`;
+    } else if (btn.dataset.label) {
+      btn.innerHTML = btn.dataset.label;
+    }
   }
 
-  function busy(formId, on) {
-    $(formId).querySelectorAll('button, input').forEach((el) => { el.disabled = on; });
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  /* ── PIN pad: dots + on-screen keypad (a physical keyboard works too) ── */
+  function createPad(el, onSubmit) {
+    const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'enter'];
+    el.innerHTML = `
+      <div class="pp-dots" aria-hidden="true"></div>
+      <div class="pp-status" role="status" aria-live="polite"></div>
+      <div class="pp-keys">${KEYS.map((k) =>
+        k === 'del'   ? '<button type="button" class="pp-key ghost" data-k="del" aria-label="Delete last digit">⌫</button>' :
+        k === 'enter' ? '<button type="button" class="pp-key enter" data-k="enter" aria-label="Enter">→</button>' :
+                        `<button type="button" class="pp-key" data-k="${k}">${k}</button>`).join('')}
+      </div>`;
+    const dots   = el.querySelector('.pp-dots');
+    const note   = el.querySelector('.pp-status');
+    const enter  = el.querySelector('[data-k=enter]');
+    const keys   = el.querySelectorAll('.pp-key');
+    let value = '', min = 4, max = 6, autoLen = 0, hint = '', locked = false;
+
+    function update() {
+      [...dots.children].forEach((d, i) => d.classList.toggle('on', i < value.length));
+      enter.disabled = locked || value.length < min;
+    }
+    function setNote(text, kind = '') {
+      note.textContent = text;
+      note.className = 'pp-status' + (kind ? ' ' + kind : '');
+    }
+    function clearError() {
+      if (!el.classList.contains('is-error')) return;
+      el.classList.remove('is-error');
+      setNote(hint);
+    }
+    function press(k) {
+      if (locked) return;
+      if (k === 'enter') { if (value.length >= min) onSubmit(value); return; }
+      clearError();
+      if (k === 'del') value = value.slice(0, -1);
+      else if (value.length < max) value += k;
+      update();
+      if (autoLen && value.length === autoLen) { locked = true; setTimeout(() => { locked = false; onSubmit(value); }, 140); }
+    }
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-k]');
+      if (b) press(b.dataset.k);
+    });
+
+    return {
+      press,
+      configure(opts) {
+        ({ min = 4, max = 6, autoLen = 0, hint = '' } = opts);
+        value = ''; locked = false;
+        el.classList.remove('is-error', 'is-busy', 'is-ok');
+        keys.forEach((b) => { b.disabled = false; });
+        enter.textContent = '→';
+        dots.innerHTML = Array.from({ length: opts.slots }, (_, i) =>
+          `<span class="pp-dot${i >= min ? ' opt' : ''}" style="--i:${i}"></span>`).join('');
+        setNote(hint);
+        update();
+      },
+      flash(k) {
+        const b = el.querySelector(`[data-k="${k}"]`);
+        if (!b) return;
+        b.classList.add('pressed');
+        setTimeout(() => b.classList.remove('pressed'), 110);
+      },
+      busy(text) {
+        locked = true;
+        el.classList.add('is-busy');
+        keys.forEach((b) => { b.disabled = true; });
+        enter.innerHTML = '<span class="btn-spinner" aria-hidden="true"></span>';
+        setNote(text, 'busy');
+      },
+      error(text) {
+        locked = false;
+        el.classList.remove('is-busy', 'is-error');
+        void el.offsetWidth;                 // restart the shake animation
+        el.classList.add('is-error');
+        keys.forEach((b) => { b.disabled = false; });
+        enter.textContent = '→';
+        setNote(text, 'error');
+        if (navigator.vibrate) navigator.vibrate(120);
+        setTimeout(() => { value = ''; update(); }, 450);
+      },
+      ok(text) {
+        el.classList.remove('is-busy');
+        el.classList.add('is-ok');
+        enter.textContent = '✓';
+        setNote(text, 'ok');
+      },
+      note: setNote,
+    };
   }
+
+  const unlockPad = createPad($('pad-unlock'), submitPin);
+  const setPad    = createPad($('pad-setpin'), submitNewPin);
+
+  document.addEventListener('keydown', (e) => {
+    if ($('auth-ov').classList.contains('hide')) return;
+    const pad = mode === 'pin' ? unlockPad : mode === 'setpin' ? setPad : null;
+    if (!pad || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = /^\d$/.test(e.key) ? e.key : e.key === 'Backspace' ? 'del' : e.key === 'Enter' ? 'enter' : null;
+    if (!k) return;
+    e.preventDefault();
+    pad.flash(k);
+    pad.press(k);
+  });
 
   /** Show the right lock screen and resolve once the user is signed in. */
   function prompt() {
@@ -136,7 +243,7 @@ const Auth = (() => {
   /* ── actions ── */
   async function submitLogin(event) {
     event.preventDefault();
-    busy('auth-login', true);
+    busy('auth-login', true, 'Signing in…');
     try {
       const password  = $('auth-pass').value;
       const newStatus = await call('login', 'POST', {
@@ -159,41 +266,66 @@ const Auth = (() => {
     }
   }
 
-  async function submitPin() {
-    const input = $('auth-pin-input');
-    busy('auth-pin', true);
+  async function submitPin(pin) {
+    unlockPad.busy('Checking your PIN…');
     try {
-      signedIn(await call('unlock', 'POST', { pin: input.value }));
+      const newStatus = await call('unlock', 'POST', { pin });
+      unlockPad.ok('Unlocked — welcome back!');
+      await wait(450);
+      signedIn(newStatus);
     } catch (err) {
       if (err.data && err.data.needPassword) {
         status.pinReady = false;
         show('login');
+        setError(err.message);
+        return;
       }
-      setError(err.message);
-      input.value = '';
-      renderPinDots();
-    } finally {
-      busy('auth-pin', false);
-      if (waiting && mode === 'pin') input.focus();
+      unlockPad.error(err.message);
     }
   }
 
-  /* ── "Set a PIN" offer right after password login ── */
-  async function submitNewPin(event) {
-    event.preventDefault();
-    const pin = $('auth-new-pin').value;
-    if (!/^\d{4,6}$/.test(pin))            { setError('PIN must be 4 to 6 digits'); return; }
-    if (pin !== $('auth-new-pin2').value)  { setError('PINs do not match'); return; }
-    busy('auth-setpin', true);
+  /* ── "Set a PIN" offer right after password login: create, then confirm ── */
+  let firstPin = null;
+
+  function setPinStep(step) {
+    $('setpin-step2').classList.toggle('on', step === 2);
+    const alt = $('setpin-alt');
+    if (step === 1) {
+      firstPin = null;
+      $('setpin-title').textContent = 'Create a quick PIN';
+      $('setpin-sub').textContent   = 'Choose 4–6 digits to unlock faster next time.';
+      setPad.configure({ slots: 6, min: 4, max: 6, hint: 'Tap → when you’re done' });
+      alt.textContent = 'Not now';
+      alt.onclick = skipNewPin;
+    } else {
+      $('setpin-title').textContent = 'Confirm your PIN';
+      $('setpin-sub').textContent   = `Enter the same ${firstPin.length} digits once more.`;
+      setPad.configure({ slots: firstPin.length, min: firstPin.length, max: firstPin.length, autoLen: firstPin.length });
+      alt.textContent = 'Start over';
+      alt.onclick = () => setPinStep(1);
+    }
+  }
+
+  async function submitNewPin(pin) {
+    if (!firstPin) { firstPin = pin; setPinStep(2); return; }
+
+    if (pin !== firstPin) {
+      setPad.error('PINs didn’t match');
+      await wait(900);
+      setPinStep(1);
+      setPad.note('They didn’t match — please choose your PIN again', 'error');
+      return;
+    }
+
+    setPad.busy('Saving your PIN…');
     try {
       await call('pin', 'PUT', { pin, password: loginPassword });
       loginPassword = null;
+      setPad.ok('PIN saved! Next time just tap it in.');
+      await wait(800);
       signedIn(await refresh());
-      toast('PIN set ✓ — next time just enter your PIN');
     } catch (err) {
-      setError(err.message);
-    } finally {
-      busy('auth-setpin', false);
+      setPad.error(err.message);
     }
   }
 
@@ -201,13 +333,6 @@ const Auth = (() => {
     localStorage.setItem(SKIP_PIN_KEY, '1');
     loginPassword = null;
     signedIn(status);
-  }
-
-  function onPinInput() {
-    const input = $('auth-pin-input');
-    input.value = input.value.replace(/\D/g, '');
-    renderPinDots();
-    if (status.pinLength && input.value.length === status.pinLength) submitPin();
   }
 
   /** Lock now: keeps this device trusted so the PIN works; reload wipes data from memory. */
@@ -283,7 +408,7 @@ const Auth = (() => {
       return prompt();
     },
 
-    submitLogin, submitPin, onPinInput, submitNewPin, skipNewPin,
+    submitLogin, skipNewPin,
     usePassword() { show('login'); },
     usePin()      { show('pin'); },
     lock, logout, logoutAll,

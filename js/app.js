@@ -160,25 +160,34 @@ const UI = {
 
 /* ══ BOOT OVERLAY ══ */
 const Boot = {
+  greeting() {
+    const h = new Date().getHours();
+    return h < 5 ? 'Hello, night owl' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  },
   showLoading() {
-    const ov = document.getElementById('boot-ov');
-    ov.classList.remove('hide');
-    document.getElementById('boot-spinner').style.display = '';
-    document.getElementById('boot-icon').style.display    = 'none';
-    document.getElementById('boot-retry').style.display   = 'none';
-    document.getElementById('boot-title').textContent = 'Connecting to local server…';
-    document.getElementById('boot-msg').textContent   = 'Loading your expense data from the local database.';
+    document.getElementById('boot-ov').classList.remove('hide');
+    document.getElementById('boot-card').classList.remove('is-error');
+    document.getElementById('boot-retry').style.display = 'none';
+    document.getElementById('boot-title').textContent = this.greeting();
+    document.getElementById('boot-msg').textContent   = 'Getting your money overview ready…';
+    this.step(0);
+  },
+  /** Mark step `n` as in progress and every earlier step as done. */
+  step(n) {
+    document.querySelectorAll('#boot-steps li').forEach((li, i) => {
+      li.classList.toggle('done',   i < n);
+      li.classList.toggle('active', i === n);
+    });
   },
   showError(message) {
-    const ov = document.getElementById('boot-ov');
-    ov.classList.remove('hide');
-    document.getElementById('boot-spinner').style.display = 'none';
-    document.getElementById('boot-icon').style.display    = '';
-    document.getElementById('boot-retry').style.display   = '';
-    document.getElementById('boot-title').textContent = 'Could not load your data';
+    document.getElementById('boot-ov').classList.remove('hide');
+    document.getElementById('boot-card').classList.add('is-error');
+    document.getElementById('boot-retry').style.display = '';
+    document.getElementById('boot-title').textContent = 'Can’t connect right now';
     document.getElementById('boot-msg').textContent   = message;
   },
   hide() {
+    this.step(3);
     document.getElementById('boot-ov').classList.add('hide');
   },
 };
@@ -191,9 +200,11 @@ async function init() {
   try {
     await DB.init();
     await Auth.ensure();
+    Boot.step(1);
     await loadState();
+    Boot.step(2);
   } catch (err) {
-    Boot.showError(err.message || 'Unable to reach the local server. Make sure it is running (`npm start`) and reload.');
+    Boot.showError(err.message || 'Please check your internet connection and try again.');
     document.getElementById('sb-stats').textContent = 'Offline';
     return;
   }

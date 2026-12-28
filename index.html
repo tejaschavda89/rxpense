@@ -776,12 +776,19 @@
 
 <!-- BOOT OVERLAY (loading / connection error) -->
 <div class="boot-ov" id="boot-ov">
-  <div class="boot-card">
-    <div class="boot-spinner" id="boot-spinner"></div>
-    <div class="boot-icon" id="boot-icon" style="display:none">⚠</div>
-    <div class="boot-title" id="boot-title">Connecting to local server…</div>
-    <div class="boot-msg" id="boot-msg">Loading your expense data from the local database.</div>
-    <button class="btn btn-pri" id="boot-retry" style="display:none" onclick="init()">↻ Retry</button>
+  <div class="boot-card" id="boot-card">
+    <div class="boot-logo">
+      <div class="boot-ring" aria-hidden="true"></div>
+      <div class="logo-icon boot-mark" id="boot-mark">₹</div>
+    </div>
+    <div class="boot-title" id="boot-title">Welcome back</div>
+    <div class="boot-msg" id="boot-msg">Getting your money overview ready…</div>
+    <ul class="boot-steps" id="boot-steps" aria-live="polite">
+      <li><span class="bs-ico"></span>Checking your session</li>
+      <li><span class="bs-ico"></span>Fetching your expenses &amp; income</li>
+      <li><span class="bs-ico"></span>Preparing your dashboard</li>
+    </ul>
+    <button class="btn btn-pri" id="boot-retry" style="display:none" onclick="init()">↻ Try again</button>
   </div>
 </div>
 
@@ -807,31 +814,19 @@
     </form>
 
     <div id="auth-pin" style="display:none">
-      <div class="auth-title">Enter your PIN</div>
-      <label class="pin-box" for="auth-pin-input">
-        <div class="pin-dots" id="auth-pin-dots"></div>
-        <input type="password" id="auth-pin-input" class="pin-input" inputmode="numeric" pattern="[0-9]*"
-               autocomplete="off" aria-label="PIN" oninput="Auth.onPinInput()">
-      </label>
-      <div class="auth-error" id="auth-error-pin" role="alert"></div>
+      <div class="auth-title">Welcome back</div>
+      <div class="auth-sub" id="auth-pin-sub">Enter your PIN to unlock</div>
+      <div class="pinpad" id="pad-unlock"></div>
       <button class="auth-link" type="button" onclick="Auth.usePassword()">Use password instead</button>
     </div>
 
-    <form id="auth-setpin" onsubmit="Auth.submitNewPin(event)" style="display:none">
-      <div class="auth-title">Set a quick PIN</div>
-      <div class="boot-msg" style="text-align:center">Next time, unlock with this PIN instead of your password.</div>
-      <div class="fg">
-        <label for="auth-new-pin">PIN (4–6 digits)</label>
-        <input type="password" id="auth-new-pin" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password" required>
-      </div>
-      <div class="fg">
-        <label for="auth-new-pin2">Confirm PIN</label>
-        <input type="password" id="auth-new-pin2" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="new-password" required>
-      </div>
-      <div class="auth-error" id="auth-error-setpin" role="alert"></div>
-      <button class="btn btn-pri auth-submit" type="submit">Save PIN</button>
-      <button class="auth-link" type="button" onclick="Auth.skipNewPin()">Not now</button>
-    </form>
+    <div id="auth-setpin" style="display:none">
+      <div class="setpin-steps" aria-hidden="true"><span id="setpin-step1" class="on"></span><span id="setpin-step2"></span></div>
+      <div class="auth-title" id="setpin-title">Create a quick PIN</div>
+      <div class="auth-sub" id="setpin-sub">Choose 4–6 digits to unlock faster next time.</div>
+      <div class="pinpad" id="pad-setpin"></div>
+      <button class="auth-link" type="button" id="setpin-alt" onclick="Auth.skipNewPin()">Not now</button>
+    </div>
 
     <div id="auth-unconfigured" style="display:none">
       <div class="auth-title">Login is not set up</div>

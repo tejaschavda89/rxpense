@@ -21,7 +21,7 @@ const DB = (() => {
         ...opts,
       });
     } catch (err) {
-      throw new Error('Could not reach the local server. Is `npm start` running?');
+      throw new Error('We couldn’t reach the server. Please check your internet connection and try again.');
     }
     if (res.status === 401 && !retried) {
       // Session expired: show the lock screen, then retry once signed in again.
@@ -90,10 +90,10 @@ const DB = (() => {
       return rec ? rec.value : null;
     },
 
-    /** Verify the local server is reachable */
+    /** Verify the server is reachable */
     async init() {
       const health = await request('/health');
-      if (!health || !health.ok) throw new Error('Local server health check failed');
+      if (!health || !health.ok) throw new Error('The server isn’t responding right now. Please try again in a moment.');
       return health;
     },
   };
