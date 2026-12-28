@@ -445,7 +445,7 @@
             </div>
           </div>
           <div style="display:flex;gap:10px;margin-top:18px">
-            <button class="btn btn-pri" onclick="Expenses.saveFromForm()">Save Expense</button>
+            <button class="btn btn-pri" onclick="withBusy(this, () => Expenses.saveFromForm())">Save Expense</button>
             <button class="btn btn-sec" onclick="Expenses.clearForm()">Clear</button>
           </div>
           <input type="hidden" id="f-eid">
@@ -484,7 +484,7 @@
             </div>
           </div>
           <div style="display:flex;gap:10px;margin-top:18px">
-            <button class="btn btn-pri" onclick="Income.saveFromForm()">Save Income</button>
+            <button class="btn btn-pri" onclick="withBusy(this, () => Income.saveFromForm())">Save Income</button>
             <button class="btn btn-sec" onclick="Income.clearForm()">Clear</button>
           </div>
           <input type="hidden" id="fi-eid">
@@ -693,7 +693,7 @@
     </div>
     <div class="modal-foot">
       <button class="btn btn-sec" onclick="Modal.close('edit-modal')">Cancel</button>
-      <button class="btn btn-pri" onclick="Expenses.saveFromModal()">Update</button>
+      <button class="btn btn-pri" onclick="withBusy(this, () => Expenses.saveFromModal(), 'Updating…')">Update</button>
     </div>
     <input type="hidden" id="m-id">
   </div>
@@ -733,7 +733,7 @@
     </div>
     <div class="modal-foot">
       <button class="btn btn-sec" onclick="Modal.close('income-modal')">Cancel</button>
-      <button class="btn btn-pri" onclick="Income.saveFromModal()">Update</button>
+      <button class="btn btn-pri" onclick="withBusy(this, () => Income.saveFromModal(), 'Updating…')">Update</button>
     </div>
     <input type="hidden" id="mi-id">
   </div>

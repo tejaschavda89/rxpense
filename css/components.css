@@ -27,6 +27,16 @@
 .btn-danger:hover { background: rgba(248,113,113,.1); }
 .btn-sm { padding: 5px 12px; font-size: 0.75rem; }
 .btn-icon { padding: 7px 10px; }
+.btn:disabled { opacity: .7; cursor: not-allowed; transform: none; filter: none; }
+.btn.is-busy { cursor: progress; }
+.btn-spinner {
+  width: 12px; height: 12px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  display: inline-block;
+  animation: boot-spin .7s linear infinite;
+}
 
 /* ══ STAT CARDS ══ */
 .stats-row {

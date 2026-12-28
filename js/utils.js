@@ -168,3 +168,28 @@ function registerChart(key, instance) {
   destroyChart(key);
   _charts[key] = instance;
 }
+
+/**
+ * Run an async action while showing a busy state on the clicked button.
+ * Disables the button (blocks double-submits), swaps its label for a
+ * spinner + loading text, and restores it when the action settles.
+ */
+async function withBusy(btn, fn, loadingText = 'Saving…') {
+  if (!btn || btn.disabled) return;
+  const original = btn.innerHTML;
+  btn.disabled = true;
+  btn.classList.add('is-busy');
+  btn.setAttribute('aria-busy', 'true');
+  btn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span>${loadingText}`;
+  try {
+    await fn();
+  } catch (err) {
+    console.error(err);
+    toast(err.message || 'Could not save. Please try again.', 'error');
+  } finally {
+    btn.disabled = false;
+    btn.classList.remove('is-busy');
+    btn.removeAttribute('aria-busy');
+    btn.innerHTML = original;
+  }
+}
