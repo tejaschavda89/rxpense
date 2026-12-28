@@ -116,6 +116,12 @@ function renderCatList(breakdown, total, elId) {
   }).join('');
 }
 
+/** "12 Mar 26" style date for a YYYY-MM-DD string */
+function fmtDate(ymd) {
+  return new Date(ymd + 'T00:00:00')
+    .toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' });
+}
+
 /** Render a single expense item row HTML */
 function expenseItemHTML(e, { showDate = false } = {}) {
   const c  = AppState.getCat(e.category);
@@ -193,3 +199,78 @@ async function withBusy(btn, fn, loadingText = 'Saving…') {
     btn.innerHTML = original;
   }
 }
+
+/**
+ * In-app confirmation dialog (replaces the browser's confirm()).
+ * Optionally previews the item being deleted. The confirm button shows a
+ * spinner while `action` runs; the dialog closes only once it succeeds,
+ * so a failure stays visible. Esc cancels; focus starts on Cancel.
+ */
+const ConfirmDialog = {
+  _action: null,
+
+  _timer: null,
+  _done:  null,
+  AUTO_CLOSE_MS: 1600,
+
+  ask({ title, message, item = null, confirmText = 'Delete', busyText = 'Deleting…',
+        doneTitle = 'Deleted', doneMessage = '', action }) {
+    const $ = (id) => document.getElementById(id);
+    clearTimeout(this._timer);
+    document.querySelector('#confirm-modal .cdlg').classList.remove('is-done');
+    this._done = { title: doneTitle, message: doneMessage };
+    $('confirm-title').textContent = title;
+    $('confirm-msg').textContent   = message;
+
+    $('confirm-item').style.display = item ? '' : 'none';
+    if (item) {
+      const ico = $('confirm-item-ico');
+      ico.textContent = item.icon || (item.name || '?').trim().charAt(0).toUpperCase();
+      ico.style.setProperty('--cat', item.color || '#94a3b8');
+      $('confirm-item-name').textContent = item.name || '';
+      $('confirm-item-meta').textContent = item.meta || '';
+      $('confirm-item-amt').textContent  = item.amount || '';
+      $('confirm-item-amt').style.color  = item.amountColor || '';
+    }
+
+    const ok = $('confirm-ok');
+    ok.textContent  = confirmText;
+    ok.dataset.busy = busyText;
+    this._action = action;
+    Modal.open('confirm-modal');
+    setTimeout(() => $('confirm-cancel').focus(), 50);
+  },
+
+  async confirm(btn) {
+    const cancel = document.getElementById('confirm-cancel');
+    cancel.disabled = true;
+    await withBusy(btn, async () => {
+      await this._action();
+      this._showDone();
+    }, btn.dataset.busy);
+    cancel.disabled = false;
+  },
+
+  /** Switch the dialog to its success state, then close it automatically. */
+  _showDone() {
+    const box = document.querySelector('#confirm-modal .cdlg');
+    document.getElementById('confirm-title').textContent = this._done.title;
+    document.getElementById('confirm-msg').textContent   = this._done.message;
+    box.style.setProperty('--cdlg-ms', this.AUTO_CLOSE_MS + 'ms');
+    box.classList.add('is-done');
+    this._timer = setTimeout(() => this.close(), this.AUTO_CLOSE_MS);
+  },
+
+  close() {
+    if (document.getElementById('confirm-ok').disabled) return; // still working
+    clearTimeout(this._timer);
+    this._action = null;
+    Modal.close('confirm-modal');
+  },
+};
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && document.getElementById('confirm-modal')?.classList.contains('open')) {
+    ConfirmDialog.close();
+  }
+});

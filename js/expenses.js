@@ -48,13 +48,28 @@ const Expenses = {
     document.getElementById('f-form-title').textContent = 'New Expense';
   },
 
-  async delete(id) {
-    if (!confirm('Delete this expense?')) return;
-    await DB.delete('expenses', id);
-    AppState.expenses = AppState.expenses.filter(e => e.id !== id);
-    toast('Deleted');
-    Views.refresh();
-    UI.updateSidebarStats();
+  delete(id) {
+    const e = AppState.expenses.find(x => x.id === id);
+    const c = e ? AppState.getCat(e.category) : null;
+    ConfirmDialog.ask({
+      title:   'Delete this expense?',
+      message: 'It will be removed from your expenses and all reports.',
+      doneTitle:   'Expense deleted',
+      doneMessage: 'Your expenses and reports have been updated.',
+      item: e && {
+        name:   e.note,
+        color:  c.color,
+        icon:   (c.name || '?').trim().charAt(0).toUpperCase(),
+        meta:   `${c.name} · ${fmtDate(e.date)}`,
+        amount: fmt(e.amount),
+      },
+      action: async () => {
+        await DB.delete('expenses', id);
+        AppState.expenses = AppState.expenses.filter(x => x.id !== id);
+        Views.refresh();
+        UI.updateSidebarStats();
+      },
+    });
   },
 
   openEdit(id) {

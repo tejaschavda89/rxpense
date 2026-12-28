@@ -739,6 +739,41 @@
   </div>
 </div>
 
+<!-- CONFIRM DIALOG (delete confirmations) -->
+<div class="modal-ov" id="confirm-modal" onclick="if (event.target === event.currentTarget) ConfirmDialog.close()">
+  <div class="modal cdlg" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-msg">
+    <button class="modal-close-btn cdlg-x" onclick="ConfirmDialog.close()" aria-label="Close">✕</button>
+    <div class="cdlg-badge" aria-hidden="true">
+      <svg class="cdlg-ico-done" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 12.5l4.5 4.5L19 7.5"/>
+      </svg>
+      <svg class="cdlg-ico-del" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>
+      </svg>
+    </div>
+    <h3 class="cdlg-title" id="confirm-title" aria-live="polite">Delete?</h3>
+    <p class="cdlg-msg" id="confirm-msg"></p>
+
+    <div class="cdlg-item" id="confirm-item">
+      <div class="ei-ico" id="confirm-item-ico"></div>
+      <div class="ei-info">
+        <div class="ei-name" id="confirm-item-name"></div>
+        <div class="ei-meta" id="confirm-item-meta"></div>
+      </div>
+      <div class="cdlg-amt" id="confirm-item-amt"></div>
+    </div>
+
+    <div class="cdlg-warn">⚠ This action can’t be undone</div>
+
+    <div class="cdlg-foot">
+      <button class="btn btn-sec" id="confirm-cancel" onclick="ConfirmDialog.close()">Cancel</button>
+      <button class="btn btn-danger-solid" id="confirm-ok" onclick="ConfirmDialog.confirm(this)">Delete</button>
+    </div>
+    <div class="cdlg-timer" aria-hidden="true"></div>
+  </div>
+</div>
+
 <!-- BOOT OVERLAY (loading / connection error) -->
 <div class="boot-ov" id="boot-ov">
   <div class="boot-card">

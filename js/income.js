@@ -72,12 +72,26 @@ const Income = {
     document.getElementById('fi-form-title').textContent = 'New Income';
   },
 
-  async delete(id) {
-    if (!confirm('Delete this income entry?')) return;
-    await DB.delete('incomes', id);
-    AppState.incomeEntries = AppState.incomeEntries.filter(e => e.id !== id);
-    toast('Deleted');
-    Views.refresh();
+  delete(id) {
+    const e = AppState.incomeEntries.find(x => x.id === id);
+    ConfirmDialog.ask({
+      title:   'Delete this income?',
+      message: 'It will be removed from your income and all reports.',
+      doneTitle:   'Income deleted',
+      doneMessage: 'Your income and reports have been updated.',
+      item: e && {
+        name:        e.note ? `${e.source} — ${e.note}` : e.source,
+        color:       SOURCE_COLORS[e.source] || '#94a3b8',
+        meta:        fmtDate(e.date),
+        amount:      fmt(e.amount),
+        amountColor: 'var(--acc2)',
+      },
+      action: async () => {
+        await DB.delete('incomes', id);
+        AppState.incomeEntries = AppState.incomeEntries.filter(x => x.id !== id);
+        Views.refresh();
+      },
+    });
   },
 
   openEdit(id) {
